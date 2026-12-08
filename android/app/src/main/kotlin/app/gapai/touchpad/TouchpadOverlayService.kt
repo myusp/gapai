@@ -26,6 +26,10 @@ import android.widget.TextView
 import android.widget.Toast
 import android.graphics.Rect
 import android.graphics.Point
+import android.os.Handler
+import android.os.Looper
+import android.widget.HorizontalScrollView
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 class TouchpadOverlayService : Service() {
@@ -39,10 +43,18 @@ class TouchpadOverlayService : Service() {
     private var bubbleParams: WindowManager.LayoutParams? = null
     private var touchpad: TouchpadView? = null
     private var dragChip: TextView? = null
+    private var recordChip: TextView? = null
+    private var largeChip: TextView? = null
     private var cursorX = 0f
     private var cursorY = 0f
     private var scrollAccum = 0f
     private var dragMode = false
+    private var recording = false
+    private var recordLarge = false
+    private var motions: List<SavedMotion> = emptyList()
+    private val samples = ArrayList<Pair<Float, Float>>()
+    private val ui = Handler(Looper.getMainLooper())
+    private var playGen = 0
 
     private val callbacks = object : ComponentCallbacks {
         override fun onConfigurationChanged(newConfig: Configuration) {
@@ -75,6 +87,7 @@ class TouchpadOverlayService : Service() {
             }
             ACTION_RELOAD -> {
                 settings = PadSettings.load(this)
+                motions = MotionLibrary.load(this)
                 rebuild()
             }
             ACTION_PLACE -> {
@@ -83,6 +96,7 @@ class TouchpadOverlayService : Service() {
                 PadSettings.save(this, settings)
                 rebuild()
             }
+            ACTION_PLAY -> playById(intent.getStringExtra(EXTRA_MOTION))
             else -> if (panelView == null && bubbleView == null) showPanel()
         }
         showCursor()
@@ -144,6 +158,7 @@ class TouchpadOverlayService : Service() {
     private fun showPanel() {
         detach(bubbleView)
         bubbleView = null
+        motions = MotionLibrary.load(this)
         val side = settings.anchor == "left" || settings.anchor == "right"
         val bounds = screenBounds()
         val width = if (side) dp(200) else (bounds.width() - dp(24)).coerceAtMost(dp(520))
@@ -187,6 +202,15 @@ class TouchpadOverlayService : Service() {
         ))
         dragChip = extra.getChildAt(4) as? TextView
         root.addView(extra)
+        val recordRow = buttonRow(listOf(
+            "Titik" to { saveClickHere() },
+            "Rekam" to { toggleRecord() },
+            "Besar" to { toggleLarge() },
+        ))
+        recordChip = recordRow.getChildAt(1) as? TextView
+        largeChip = recordRow.getChildAt(2) as? TextView
+        root.addView(recordRow)
+        if (motions.isNotEmpty()) root.addView(motionScroller())
         val params = overlayParams(width, WindowManager.LayoutParams.WRAP_CONTENT, touchable = true)
         panelParams = params
         panelView = root
@@ -200,6 +224,7 @@ class TouchpadOverlayService : Service() {
             }
         })
         paintDragChip()
+        paintRecordChips()
     }
 
     private fun showBubble() {
@@ -292,9 +317,11 @@ class TouchpadOverlayService : Service() {
     private val padListener = object : TouchpadView.Listener {
         override fun onDelta(dx: Float, dy: Float) {
             moveCursor(dx, dy)
+            if (recording) sampleCursor()
         }
 
         override fun onTap() {
+            if (recording) return
             val service = GapaiAccessibilityService.instance
             if (service == null) {
                 toast("Aktifkan aksesibilitas Gapai")
@@ -305,6 +332,7 @@ class TouchpadOverlayService : Service() {
         }
 
         override fun onScroll(dy: Float) {
+            if (recording) return
             scrollAccum += dy
             if (kotlin.math.abs(scrollAccum) < dp(24)) return
             val service = GapaiAccessibilityService.instance ?: return
@@ -315,20 +343,27 @@ class TouchpadOverlayService : Service() {
         }
 
         override fun onDragStart() {
+            if (recording) return
             GapaiAccessibilityService.instance?.beginDrag(cursorX, cursorY) ?: toast("Aktifkan aksesibilitas Gapai")
         }
 
         override fun onDragMove(dx: Float, dy: Float) {
             moveCursor(dx, dy)
-            GapaiAccessibilityService.instance?.moveDrag(cursorX, cursorY)
+            if (recording) sampleCursor() else GapaiAccessibilityService.instance?.moveDrag(cursorX, cursorY)
         }
 
         override fun onDragEnd() {
+            if (recording) return
             GapaiAccessibilityService.instance?.endDrag()
             dragMode = false
             touchpad?.dragMode = false
             paintDragChip()
             haptic()
+        }
+
+        override fun onRelease(moved: Boolean) {
+            if (!recording) return
+            if (!moved || samples.size <= 1) saveClickHere() else finishPath()
         }
     }
 
@@ -399,6 +434,164 @@ class TouchpadOverlayService : Service() {
 
     private fun paintDragChip() {
         dragChip?.setTextColor(if (dragMode) 0xFFE25B45.toInt() else 0xFFF4F0E8.toInt())
+    }
+
+    private fun paintRecordChips() {
+        recordChip?.setTextColor(if (recording) 0xFFE25B45.toInt() else 0xFFF4F0E8.toInt())
+        largeChip?.setTextColor(if (recordLarge) 0xFFE25B45.toInt() else 0xFFF4F0E8.toInt())
+    }
+
+    private fun toggleRecord() {
+        if (recording) {
+            recording = false
+            samples.clear()
+            paintRecordChips()
+            toast("Rekam dibatalkan")
+            return
+        }
+        dragMode = false
+        touchpad?.dragMode = false
+        paintDragChip()
+        recording = true
+        samples.clear()
+        sampleCursor()
+        paintRecordChips()
+        toast("Geser kursor, lepas untuk menyimpan")
+    }
+
+    private fun toggleLarge() {
+        recordLarge = !recordLarge
+        paintRecordChips()
+        toast(if (recordLarge) "Gerak berikutnya memakai tombol besar" else "Tombol ukuran biasa")
+    }
+
+    private fun saveClickHere() {
+        sampleCursor()
+        val point = samples.lastOrNull() ?: normalizedCursor()
+        remember(listOf(point), path = false)
+    }
+
+    private fun finishPath() {
+        val path = thin(samples.toList())
+        remember(path, path = path.size > 1)
+    }
+
+    private fun remember(points: List<Pair<Float, Float>>, path: Boolean) {
+        recording = false
+        samples.clear()
+        if (points.isEmpty()) return
+        if (motions.size >= MotionLibrary.LIMIT) {
+            paintRecordChips()
+            toast("Koleksi penuh, 24 gerak")
+            return
+        }
+        val prefix = if (path) "Gerak" else "Klik"
+        val count = motions.count { it.name.startsWith(prefix) } + 1
+        val motion = SavedMotion(
+            id = System.currentTimeMillis().toString(),
+            name = "$prefix $count",
+            points = points,
+            large = recordLarge,
+            clickAtEnd = true,
+        )
+        recordLarge = false
+        motions = motions + motion
+        MotionLibrary.save(this, motions)
+        toast("Tersimpan: ${motion.name}")
+        rebuild()
+    }
+
+    private fun sampleCursor() {
+        val point = normalizedCursor()
+        val last = samples.lastOrNull()
+        if (last != null && hypot((point.first - last.first).toDouble(), (point.second - last.second).toDouble()) < 0.012) {
+            return
+        }
+        samples.add(point)
+    }
+
+    private fun normalizedCursor(): Pair<Float, Float> {
+        val bounds = screenBounds()
+        val width = bounds.width().toFloat().coerceAtLeast(1f)
+        val height = bounds.height().toFloat().coerceAtLeast(1f)
+        return (cursorX / width).coerceIn(0f, 1f) to (cursorY / height).coerceIn(0f, 1f)
+    }
+
+    private fun thin(points: List<Pair<Float, Float>>): List<Pair<Float, Float>> {
+        if (points.size <= 40) return points
+        val step = (points.size / 38).coerceAtLeast(1)
+        val kept = ArrayList<Pair<Float, Float>>()
+        var index = 0
+        while (index < points.lastIndex) {
+            kept.add(points[index])
+            index += step
+        }
+        kept.add(points.last())
+        return kept
+    }
+
+    private fun motionScroller(): View {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        motions.forEach { motion -> row.addView(motionChip(motion)) }
+        return HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(row)
+        }
+    }
+
+    private fun motionChip(motion: SavedMotion): TextView {
+        val height = if (motion.large) dp(56) else dp(40)
+        return TextView(this).apply {
+            text = motion.name
+            gravity = Gravity.CENTER
+            setTextColor(0xFFF4F0E8.toInt())
+            textSize = if (motion.large) 16f else 12f
+            maxLines = 1
+            minWidth = if (motion.large) dp(120) else dp(72)
+            setPadding(dp(12), 0, dp(12), 0)
+            background = GradientDrawable().apply {
+                cornerRadius = dpf(12f)
+                setColor(if (motion.large) 0xFFE25B45.toInt() else 0xFF2A2E38.toInt())
+            }
+            if (motion.large) setTextColor(0xFF1A120F.toInt())
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, height).apply {
+                marginStart = dp(2)
+                marginEnd = dp(2)
+                topMargin = dp(6)
+            }
+            setOnClickListener {
+                haptic()
+                playMotion(motion)
+            }
+        }
+    }
+
+    private fun playById(id: String?) {
+        if (id.isNullOrBlank()) return
+        val motion = MotionLibrary.load(this).find { it.id == id } ?: return toast("Gerak tidak ada")
+        playMotion(motion)
+    }
+
+    private fun playMotion(motion: SavedMotion) {
+        val service = GapaiAccessibilityService.instance ?: return toast("Aktifkan aksesibilitas Gapai")
+        val bounds = screenBounds()
+        val absolute = motion.points.map { point ->
+            point.first * bounds.width() to point.second * bounds.height()
+        }
+        service.play(absolute, motion.clickAtEnd)
+        follow(absolute)
+    }
+
+    private fun follow(points: List<Pair<Float, Float>>) {
+        val generation = ++playGen
+        points.forEachIndexed { index, point ->
+            ui.postDelayed({
+                if (generation != playGen) return@postDelayed
+                cursorX = point.first
+                cursorY = point.second
+                updateCursorWindow()
+            }, index * 36L)
+        }
     }
 
     private fun positionPanel(usePreset: Boolean) {
@@ -649,7 +842,9 @@ class TouchpadOverlayService : Service() {
         const val ACTION_STOP = "app.gapai.touchpad.STOP"
         const val ACTION_RELOAD = "app.gapai.touchpad.RELOAD"
         const val ACTION_PLACE = "app.gapai.touchpad.PLACE"
+        const val ACTION_PLAY = "app.gapai.touchpad.PLAY"
         const val EXTRA_ANCHOR = "anchor"
+        const val EXTRA_MOTION = "motion"
         private const val CHANNEL = "gapai"
         private const val NOTIF_ID = 41
 
@@ -673,6 +868,15 @@ class TouchpadOverlayService : Service() {
                 Intent(context, TouchpadOverlayService::class.java)
                     .setAction(ACTION_PLACE)
                     .putExtra(EXTRA_ANCHOR, anchor),
+            )
+        }
+
+        fun play(context: Context, id: String) {
+            if (!running) return
+            context.startService(
+                Intent(context, TouchpadOverlayService::class.java)
+                    .setAction(ACTION_PLAY)
+                    .putExtra(EXTRA_MOTION, id),
             )
         }
     }

@@ -29,6 +29,10 @@ class GapaiShell extends StatelessWidget {
                       label: Text('Touchpad'),
                     ),
                     NavigationRailDestination(
+                      icon: Icon(Icons.swipe),
+                      label: Text('Gerak'),
+                    ),
+                    NavigationRailDestination(
                       icon: Icon(Icons.tune),
                       label: Text('Setelan'),
                     ),
@@ -52,6 +56,7 @@ class GapaiShell extends StatelessWidget {
             onDestinationSelected: _go,
             destinations: const [
               NavigationDestination(icon: Icon(Icons.touch_app_outlined), label: 'Touchpad'),
+              NavigationDestination(icon: Icon(Icons.swipe), label: 'Gerak'),
               NavigationDestination(icon: Icon(Icons.tune), label: 'Setelan'),
               NavigationDestination(icon: Icon(Icons.menu_book_outlined), label: 'Panduan'),
             ],

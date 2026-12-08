@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:gapai/data/services/platform_bridge_service.dart';
 import 'package:gapai/domain/models/bridge_status.dart';
+import 'package:gapai/domain/models/saved_motion.dart';
 import 'package:gapai/domain/models/touchpad_settings.dart';
 import 'package:gapai/domain/touchpad_failure.dart';
 
@@ -65,6 +66,21 @@ class TouchpadRepository {
         await _bridge.place(anchor.name);
       }
     });
+  }
+
+  Future<List<SavedMotion>> loadMotions() {
+    return _guard(() async {
+      final raw = await _bridge.getMotions();
+      return raw.map(SavedMotion.fromJson).where((motion) => motion.points.isNotEmpty).toList();
+    });
+  }
+
+  Future<void> saveMotions(List<SavedMotion> motions) {
+    return _guard(() => _bridge.saveMotions(motions.map((motion) => motion.toJson()).toList()));
+  }
+
+  Future<void> playMotion(String id) {
+    return _guard(() => _bridge.playMotion(id));
   }
 
   Future<T> _guard<T>(Future<T> Function() action) async {

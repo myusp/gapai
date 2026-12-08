@@ -90,6 +90,25 @@ class MainActivity : FlutterActivity() {
                     TouchpadOverlayService.place(this, anchor)
                     result.success(null)
                 }
+                "getMotions" -> result.success(MotionLibrary.load(this).map { it.toMap() })
+                "saveMotions" -> {
+                    MotionLibrary.save(this, MotionLibrary.fromArgs(call.arguments))
+                    TouchpadOverlayService.reload(this)
+                    result.success(null)
+                }
+                "playMotion" -> {
+                    val id = call.argument<String>("id")
+                    if (id.isNullOrBlank()) {
+                        result.error("bad_args", "Gerak tidak dikenal", null)
+                        return@setMethodCallHandler
+                    }
+                    if (!TouchpadOverlayService.isRunning()) {
+                        result.error("stopped", "Nyalakan touchpad dulu", null)
+                        return@setMethodCallHandler
+                    }
+                    TouchpadOverlayService.play(this, id)
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         }

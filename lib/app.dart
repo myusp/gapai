@@ -4,6 +4,7 @@ import 'package:gapai/routing/app_router.dart';
 import 'package:gapai/ui/core/app_controller.dart';
 import 'package:gapai/ui/core/theme/gapai_theme.dart';
 import 'package:gapai/ui/features/home/view_models/home_view_model.dart';
+import 'package:gapai/ui/features/motions/view_models/motions_view_model.dart';
 import 'package:gapai/ui/features/settings/view_models/settings_view_model.dart';
 import 'package:gapai/ui/features/setup/view_models/setup_view_model.dart';
 import 'package:provider/provider.dart';
@@ -35,6 +36,9 @@ class _GapaiAppState extends State<GapaiApp> {
         ChangeNotifierProvider<AppController>.value(value: widget.controller),
         ChangeNotifierProvider(
           create: (_) => HomeViewModel(repository: widget.repository),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => MotionsViewModel(repository: widget.repository),
         ),
         ChangeNotifierProvider(
           create: (_) => SettingsViewModel(repository: widget.repository),

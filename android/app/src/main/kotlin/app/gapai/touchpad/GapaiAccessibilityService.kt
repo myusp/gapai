@@ -51,6 +51,25 @@ class GapaiAccessibilityService : AccessibilityService() {
         }
     }
 
+    fun play(points: List<Pair<Float, Float>>, clickAtEnd: Boolean) {
+        if (points.isEmpty()) return
+        val last = points.last()
+        val span = points.maxOf { kotlin.math.hypot((it.first - points.first().first).toDouble(), (it.second - points.first().second).toDouble()) }
+        if (points.size == 1 || span < 12.0) {
+            tap(last.first, last.second)
+            return
+        }
+        val duration = ((points.size - 1) * 36L).coerceIn(80, 500)
+        enqueue { finish ->
+            val path = Path().apply {
+                moveTo(points.first().first, points.first().second)
+                points.drop(1).forEach { lineTo(it.first, it.second) }
+            }
+            dispatchStroke(stroke(path, duration), finish)
+        }
+        if (clickAtEnd) tap(last.first, last.second)
+    }
+
     fun swipe(x1: Float, y1: Float, x2: Float, y2: Float, durationMs: Long = 280) {
         enqueue { finish ->
             val path = Path().apply {

@@ -16,6 +16,7 @@ class TouchpadView(context: Context) : View(context) {
         fun onDragStart()
         fun onDragMove(dx: Float, dy: Float)
         fun onDragEnd()
+        fun onRelease(moved: Boolean)
     }
 
     var listener: Listener? = null
@@ -70,10 +71,14 @@ class TouchpadView(context: Context) : View(context) {
                 return true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                val wasMoved = moved
                 if (dragging) {
                     listener?.onDragEnd()
-                } else if (!moved && !scrolling && event.actionMasked == MotionEvent.ACTION_UP) {
+                } else if (!wasMoved && !scrolling && event.actionMasked == MotionEvent.ACTION_UP) {
                     listener?.onTap()
+                }
+                if (event.actionMasked == MotionEvent.ACTION_UP && !scrolling) {
+                    listener?.onRelease(wasMoved)
                 }
                 dragging = false
                 scrolling = false

@@ -7,34 +7,39 @@ class GuideView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Panduan')),
+      appBar: AppBar(title: const Text('Guide')),
       body: PageFrame(
         child: ListView(
           padding: EdgeInsets.fromLTRB(20, 8, 20, 32),
           children: [
             _Block(
-              title: 'Kalau APK dipasang manual',
+              title: 'If the APK was installed by hand',
               body:
-                  'Android 13 dan yang lebih baru memblokir layanan aksesibilitas dari aplikasi di luar Play Store sampai Anda mengizinkannya. Buka Setelan, cari Gapai, buka Info aplikasi, ketuk menu titik tiga di pojok, lalu pilih Izinkan pengaturan terbatas. Setelah itu baru aktifkan layanan Gapai di menu Aksesibilitas.',
+                  'Android 13 and newer block accessibility services from apps installed outside the Play Store until you allow it. Open Settings, find Gapai, open App info, tap the three-dot menu, and choose Allow restricted settings. Only then turn on the Gapai service under Accessibility. On HyperOS or MIUI, also allow Autostart, set the battery to unrestricted, and allow pop-up windows while the app is in the background.',
             ),
             _Block(
-              title: 'Mengklik area yang mati',
+              title: 'Clicking a dead area',
               body:
-                  'Letakkan touchpad di sisi yang masih merespons. Geser jari untuk memindahkan kursor ke tombol yang tidak bisa disentuh, lalu ketuk touchpad sekali. Ketukan itu yang dikirim ke aplikasi di bawahnya.',
+                  'Park the touchpad on the edge that still responds. Slide a finger to move the cursor onto a button you cannot touch, then tap the pad once. That tap is what gets sent to the app underneath. The same gesture reaches the top of a tall screen without shrinking it into one-handed mode.',
             ),
             _Block(
-              title: 'Tombol di panel',
+              title: 'Buttons on the panel',
               body:
-                  'Atas, bawah, kiri, dan kanan mengusap dari posisi kursor. Tahan menekan lama. Seret mengangkat item lalu mengikuti gerakan jari, lalu lepas untuk menjatuhkannya. Balik, Beranda, dan Menu adalah navigasi sistem. Notif membuka panel notifikasi. Foto mengambil tangkapan layar. Vol mengatur volume media. Kunci mematikan layar. Daya membuka menu daya.',
+                  'Up, down, left, and right swipe from the cursor. Hold is a long-press. Drag picks an item up, follows the finger, then drops it on release. Back, Home, and Recents are system navigation. Notif opens the notification shade. Photo takes a screenshot. Vol changes media volume. Lock turns the screen off. Power opens the power menu.',
             ),
             _Block(
-              title: 'Kalau panel sendiri terjebak',
+              title: 'If the panel itself gets stuck',
               body:
-                  'Tahan tulisan Gapai di kepala panel, lalu geser ke area yang hidup. Atau buka notifikasi Gapai lalu pilih Bawah atau Atas. Sisi kiri dan kanan ada di halaman Setelan. Tombol Kecil menyusutkan panel menjadi bola; ketuk bola itu untuk membuka lagi.',
+                  'Hold the word Gapai in the panel header and drag it onto living glass. Or open the Gapai notification and choose Bottom or Top. Left and right are on the Settings page. Shrink collapses the panel into a bubble; tap the bubble to open it again.',
             ),
             _Block(
-              title: 'Dua jari',
-              body: 'Gerakkan dua jari di touchpad untuk menggulir halaman di posisi kursor, tanpa memindahkan kursor.',
+              title: 'Saved motions',
+              body:
+                  'Titik stores an instant click at the cursor. Rekam follows your finger from the start point to the end point, then clicks there when you play it back. Besar makes the next saved button larger. The collection holds up to 24 motions and stays after you close the app. Rename, resize, delete, or play them from the Gerak tab. The touchpad has to be running before Play can send the gesture.',
+            ),
+            _Block(
+              title: 'Two fingers',
+              body: 'Move two fingers on the touchpad to scroll the page at the cursor, without moving the cursor.',
             ),
           ],
         ),

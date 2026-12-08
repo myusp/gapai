@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gapai/data/repositories/touchpad_repository.dart';
 import 'package:gapai/data/services/platform_bridge_service.dart';
+import 'package:gapai/domain/models/saved_motion.dart';
 import 'package:gapai/domain/models/touchpad_settings.dart';
 import 'package:gapai/domain/pad_geometry.dart';
 import 'package:gapai/ui/features/home/view_models/home_view_model.dart';
@@ -42,6 +43,21 @@ void main() {
     expect(again.sensitivity, 0.6);
     expect(again.longPressMs, 250);
     expect(again, TouchpadSettings.fromJson(again.toJson()));
+  });
+
+  test('a saved motion keeps its path', () {
+    const motion = SavedMotion(
+      id: '1',
+      name: 'Bayar',
+      large: true,
+      points: [MotionPoint(0, 0.2), MotionPoint(1.4, -1)],
+    );
+    final again = SavedMotion.fromJson(motion.toJson());
+    expect(again.name, 'Bayar');
+    expect(again.large, isTrue);
+    expect(again.points.last.x, 1);
+    expect(again.points.last.y, 0);
+    expect(again.isPath, isTrue);
   });
 
   testWidgets('home offers to start the touchpad', (tester) async {
@@ -101,4 +117,13 @@ class FakeBridge implements PlatformBridgeService {
 
   @override
   Future<void> place(String anchor) async {}
+
+  @override
+  Future<List<Map<String, Object?>>> getMotions() async => const [];
+
+  @override
+  Future<void> saveMotions(List<Map<String, Object>> motions) async {}
+
+  @override
+  Future<void> playMotion(String id) async {}
 }

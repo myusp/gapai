@@ -21,6 +21,12 @@ abstract class PlatformBridgeService {
   Future<void> requestIgnoreBattery();
 
   Future<void> place(String anchor);
+
+  Future<List<Map<String, Object?>>> getMotions();
+
+  Future<void> saveMotions(List<Map<String, Object>> motions);
+
+  Future<void> playMotion(String id);
 }
 
 class MethodChannelBridge implements PlatformBridgeService {
@@ -77,6 +83,23 @@ class MethodChannelBridge implements PlatformBridgeService {
   @override
   Future<void> place(String anchor) {
     return _invoke('place', {'anchor': anchor});
+  }
+
+  @override
+  Future<List<Map<String, Object?>>> getMotions() async {
+    final raw = await _channel.invokeMethod<List<Object?>>('getMotions');
+    if (raw == null) return const [];
+    return raw.whereType<Map>().map((item) => Map<String, Object?>.from(item)).toList();
+  }
+
+  @override
+  Future<void> saveMotions(List<Map<String, Object>> motions) {
+    return _invoke('saveMotions', motions);
+  }
+
+  @override
+  Future<void> playMotion(String id) {
+    return _invoke('playMotion', {'id': id});
   }
 
   Future<Map<String, Object?>> _map(String method) async {
