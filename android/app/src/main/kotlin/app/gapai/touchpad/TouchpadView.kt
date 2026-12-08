@@ -84,8 +84,8 @@ class TouchpadView(context: Context) : View(context) {
     }
 
     override fun onDraw(canvas: Canvas) {
-        val step = dp(14)
-        val radius = dpf(1.4f)
+        val step = context.dp(14)
+        val radius = context.dpf(1.4f)
         var y = step
         while (y < height) {
             var x = step
